@@ -1,0 +1,954 @@
+import React, { useState, useMemo } from 'react';
+
+// Dados consolidados de cada Tribunal com base no arquivo anexado
+const TRIBUNAIS_DATA = {
+  TJAC: {
+    nome: "Tribunal de Justiça do Acre",
+    sigla: "TJAC",
+    regimentoInfo: "Regimento Interno do TJAC & CNJ",
+    alertaCritico: "A publicação da pauta eletrônica exige antecedência mínima de 5 dias úteis para processos cíveis e de 2 dias para processos criminais (Art. 93). A oposição pode ser realizada de forma imotivada pela defesa para exigir sessão presencial.",
+    normas: [
+      { artigo: "Art. 57 (RITJAC)", tema: "Modalidades de julgamento", estabelece: "Os julgamentos podem ocorrer em sessão presencial, semipresencial ou eletrônica, a critério do relator.", atencao: "Verifique sempre a modalidade indicada na pauta." },
+      { artigo: "Art. 93, §1º (RITJAC)", tema: "Indicação da modalidade", estabelece: "O relator deve indicar expressamente na pauta se o julgamento será presencial, semipresencial ou eletrônico.", atencao: "Confirme essa informação antes de preparar a sustentação." },
+      { artigo: "Art. 93, §2º (RITJAC)", tema: "Oposição ao julgamento eletrônico", estabelece: "A parte pode se opor ao julgamento eletrônico sem necessidade de justificar, desde que dentro do prazo.", atencao: "Se desejar sustentação presencial, manifeste oposição tempestivamente." },
+      { artigo: "Art. 93, §§3º a 5º (RITJAC)", tema: "Publicação da pauta", estabelece: "A pauta deve indicar que o julgamento será eletrônico e observar antecedência mínima de 5 dias úteis (cível) e 2 dias (criminal).", atencao: "Confira os prazos para eventual oposição ao julgamento virtual." },
+      { artigo: "Art. 95 (RITJAC)", tema: "Exclusão da sessão eletrônica", estabelece: "O processo sai do julgamento eletrônico quando houver destaque, pedido de vista ou oposição da parte.", atencao: "Nessas hipóteses, o julgamento seguirá para sessão presencial." },
+      { artigo: "Art. 95, §3º (RITJAC)", tema: "Nulidade", estabelece: "É nulo o julgamento eletrônico realizado em desacordo com as hipóteses regimentais ou sem observância dos prazos.", atencao: "Verifique eventual nulidade caso o processo permaneça na sessão virtual indevidamente." },
+      { artigo: "Art. 98 (RITJAC)", tema: "Prazo para votação", estabelece: "Os desembargadores possuem 6 dias úteis para votar na sessão eletrônica.", atencao: "Acompanhe o andamento durante todo o período da sessão virtual." },
+      { artigo: "Art. 101 (RITJAC)", tema: "Publicidade", estabelece: "As sessões eletrônicas são públicas e podem ser acompanhadas pelo portal do TJAC.", atencao: "É possível acompanhar a evolução da votação em tempo real." },
+      { artigo: "Art. 8º (Res. CNJ 591/24)", tema: "Pedido de destaque", estabelece: "Havendo destaque, o julgamento virtual é interrompido e reiniciado em sessão presencial.", atencao: "Na sessão presencial será possível realizar sustentação oral, quando cabível." },
+      { artigo: "Art. 9º (Res. CNJ 591/24)", tema: "Sustentação oral eletrônica", estabelece: "Permite o envio de sustentação oral em áudio ou vídeo até 48 horas antes do início da sessão (salvo prazo diverso fixado pelo Tribunal).", atencao: "Observe o prazo, o formato do arquivo e as especificações técnicas exigidas pelo Tribunal." }
+    ],
+    situacoes: [
+      { situacao: "O advogado pretende sustentar oralmente ao vivo", providencia: "Verificar se o processo foi pautado para sessão eletrônica e, se necessário, apresentar oposição ao julgamento virtual dentro do prazo." },
+      { situacao: "O processo permanecerá em sessão virtual", providencia: "Enviar a sustentação oral gravada (áudio ou vídeo), observando o prazo e os requisitos técnicos do CNJ/Tribunal." },
+      { situacao: "Houve pedido de destaque ou de vista", providencia: "O julgamento será retirado da sessão virtual e seguirá para sessão presencial, conforme o caso." },
+      { situacao: "O julgamento virtual ocorreu sem observar o Regimento", providencia: "Verificar a existência de nulidade processual sob o fundamento do Art. 95, §3º do RITJAC." }
+    ],
+    cuidados: [
+      "Oposição imotivada: A oposição ao julgamento eletrônico no TJAC não exige motivação por parte da defesa, bastando a manifestação tempestiva.",
+      "Antecedência de Pauta: Atenção redobrada ao prazo de publicação da pauta eletrônica: 5 dias úteis para matéria cível e 2 dias úteis para criminais.",
+      "Votação dos Desembargadores: O prazo de julgamento eletrônico (sessão de votação) é de 6 dias úteis. Monitore as inserções de votos.",
+      "Prazo para Sustentação Gravada: De acordo com a Resolução CNJ 591/2024, o arquivo de áudio ou vídeo deve ser enviado em até 48 horas antes do início da sessão."
+    ],
+    fundamentoPari: "Art. 93, §2º do Regimento Interno do TJAC",
+    pecaPadrao: "OPOSIÇÃO AO JULGAMENTO ELETRÔNICO"
+  },
+  TJAL: {
+    nome: "Tribunal de Justiça de Alagoas",
+    sigla: "TJAL",
+    regimentoInfo: "Regimento Interno do TJAL & Atos Conjuntos",
+    alertaCritico: "Inscrição obrigatória pelo SADV com antecedência mínima de 24h da sessão. Em sessões híbridas, o advogado pode optar entre sustentação presencial ou remota. Pauta publicada com antecedência de 5 dias úteis.",
+    normas: [
+      { artigo: "Ato Normativo 10/2020", tema: "Intimação para sessões", estabelece: "Recomenda que as intimações de julgamento ocorram por meios oficiais com antecedência mínima de 5 dias úteis.", atencao: "Confira imediatamente a data da sessão e prazos para inscrição." },
+      { artigo: "Sistema SADV", tema: "Inscrição para sustentação", estabelece: "A inscrição para sustentar oralmente deve ser feita pelo SADV com antecedência mínima de 24 horas da sessão.", atencao: "Não deixe para a última hora. Link de acesso: https://sadv.tjal.jus.br/login" },
+      { artigo: "Ato Conjunto 01/2023 - Art. 3º", tema: "Modalidade das sessões", estabelece: "Sessões serão em regra presenciais, mas a Presidência pode determinar remotas ou híbridas (Res. CNJ 354/20).", atencao: "Sempre confira na pauta a modalidade definida." },
+      { artigo: "Ato Conjunto 01/2023 - Art. 4º", tema: "Forma de sustentação", estabelece: "Em sessões presenciais, o ato é presencial. Em híbridas, cabe opção entre presencial e remota.", atencao: "Observe as diretrizes técnicas do Ato Normativo TJAL nº 13/2021." },
+      { artigo: "Ato Conjunto 01/2023 - Art. 5º", tema: "Informação de pauta", estabelece: "Os editais e intimações devem informar previamente se a sessão será presencial, híbrida ou remota.", atencao: "Confirme a informação antes de iniciar a inscrição no SADV." },
+      { artigo: "RITJAL – Art. 70", tema: "Publicação de pauta", estabelece: "Pauta deve ser publicada com antecedência mínima de 5 dias úteis da sessão.", atencao: "Use este intervalo para elaborar memoriais e organizar o roteiro." },
+      { artigo: "RITJAL – Art. 72", tema: "Publicidade da pauta", estabelece: "Disponibilização pública no site institucional.", atencao: "Monitore com frequência possíveis retificações ou adiamentos." }
+    ],
+    situacoes: [
+      { situacao: "Advogado deseja realizar sustentação presencial", providencia: "Confirmar se a pauta prevê sessão presencial ou híbrida e realizar o agendamento no sistema SADV com antecedência de 24h." },
+      { situacao: "Sessão definida como Híbrida", providencia: "Fazer a opção no SADV se irá realizar o ato de forma presencial ou por videoconferência remota." },
+      { situacao: "Sessão definida como Remota", providencia: "Realizar a inscrição no SADV e certificar-se de testar os links e ferramentas de videoconferência do TJAL." }
+    ],
+    cuidados: [
+      "Uso obrigatório do SADV: A inscrição por outros meios que não o Sistema de Agendamento de Sustentação Oral (SADV) é desconsiderada.",
+      "Antecedência de 24 Horas: O sistema SADV bloqueia inscrições feitas com menos de 24 horas do horário de início da sessão de julgamento.",
+      "Sessões Presenciais Estritas: Se a sessão for designada como estritamente presencial, não será admitida sustentação remota por videoconferência.",
+      "Acompanhamento da Pauta: Monitore publicações diárias para evitar perda do início do prazo de 5 dias úteis."
+    ],
+    fundamentoPari: "Art. 4º do Ato Normativo Conjunto nº 01/2023-TJAL",
+    pecaPadrao: "INSCRIÇÃO PARA SUSTENTAÇÃO ORAL (SADV)"
+  },
+  TJAP: {
+    nome: "Tribunal de Justiça do Amapá",
+    sigla: "TJAP",
+    regimentoInfo: "Resolução nº 1310/2019-TJAP & CNJ",
+    alertaCritico: "Para sustentar oralmente no TJAP em processos pautados no Plenário Virtual, o advogado DEVE peticionar ao relator ANTES do início da sessão virtual, requerendo a retirada do processo de pauta (Art. 3º, §5º).",
+    normas: [
+      { artigo: "RITJAP", tema: "Sessões de julgamento", estabelece: "Atuação em Plenário, Secção Única e Câmara Única.", atencao: "Confirme em qual órgão colegiado o processo foi distribuído." },
+      { artigo: "Resolução 1310/19 - Art. 1º", tema: "Julgamento eletrônico", estabelece: "Possibilita julgamento de processos físicos e eletrônicos no Plenário Virtual.", atencao: "Observe se o processo foi pautado nessa modalidade eletrônica." },
+      { artigo: "Resolução 1310/19 - Art. 2º", tema: "Inclusão e Votos", estabelece: "O relator deve disponibilizar previamente o relatório e voto antes da inclusão na sessão.", atencao: "Se possível, consulte o voto no sistema para balizar seus memoriais." },
+      { artigo: "Resolução 1310/19 - Art. 3º", tema: "Publicação da pauta", estabelece: "A Secretaria intima as partes indicando expressamente que o julgamento será em ambiente virtual.", atencao: "Identifique o marcador 'Sessão Virtual' na pauta." },
+      { artigo: "Res. 1310/19 - Art. 3º, §1º", tema: "Prazo de antecedência", estabelece: "Intervalo mínimo de 5 dias úteis entre publicação e início da sessão eletrônica.", atencao: "Prazo em sintonia com o art. 935 do CPC." },
+      { artigo: "Res. 1310/19 - Art. 3º, §5º", tema: "Retirada de Pauta", estabelece: "Permite peticionar pedindo retirada para fins de sustentação presencial/remota ao vivo.", atencao: "Regra de ouro! Requeira estritamente antes de iniciar a sessão virtual." },
+      { artigo: "Res. 1310/19 - Art. 5º, §6º", tema: "Divergência virtual", estabelece: "Havendo divergência de votos no ambiente virtual, o feito é retirado e reiniciado presencialmente.", atencao: "Monitore a sessão; havendo divergência, prepare-se para a pauta presencial." },
+      { artigo: "Res. 1310/19 - Art. 7º", tema: "HC e MS Criminais", estabelece: "Sessão virtual específica com prazo reduzido de 24 horas entre publicação e julgamento.", atencao: "Prazos em matéria penal/urgente são extremamente exíguos." }
+    ],
+    situacoes: [
+      { situacao: "Deseja realizar sustentação oral presencial/síncrona", providencia: "Protocolar petição endereçada ao Relator ANTES do início do Plenário Virtual, solicitando a retirada do feito de pauta (Res. 1310/19, Art. 3º, §5º)." },
+      { situacao: "Processo com divergência iniciada", providencia: "Acompanhar a automática conversão do julgamento para o formato presencial, onde todos os votos serão renovados." },
+      { situacao: "Julgamento de Habeas Corpus", providencia: "Atenção máxima: o prazo de oposição ou manifestação pode ser de apenas 24h contados da publicação." }
+    ],
+    cuidados: [
+      "Articulação com Resolução CNJ 591/24: A Resolução 1310/2019 do TJAP é anterior à norma federal do CNJ, devendo ser interpretada em conjunto para sustentações gravadas.",
+      "Retirada Obrigatória para Sustentação: Sem o requerimento formal de retirada antes do início da sessão virtual, o processo será julgado no ambiente eletrônico sem debates orais.",
+      "Habeas Corpus de 24h: O rito do Habeas Corpus virtual corre em apenas 24 horas. Oposição imediata é fundamental caso queira sustentação presencial.",
+      "Votos Renovados: Na sessão presencial subsequente à divergência ou destaque, os magistrados podem alterar os posicionamentos previamente esboçados."
+    ],
+    fundamentoPari: "Art. 3º, § 5º da Resolução nº 1310/2019-TJAP",
+    pecaPadrao: "PEDIDO DE RETIRADA DE PAUTA DO PLENÁRIO VIRTUAL"
+  },
+  TJAM: {
+    nome: "Tribunal de Justiça do Amazonas",
+    sigla: "TJAM",
+    regimentoInfo: "Resolução nº 62/2023 & Resolução nº 22/2025-TJAM",
+    alertaCritico: "Nova Resolução nº 22/2025: Prazo de pauta de 5 dias úteis. Destaque pelas partes deve ser requerido até 48h antes da sessão eletrônica. Possibilidade de envio de arquivo de áudio/vídeo também até 48h antes.",
+    normas: [
+      { artigo: "Res. 62/2023 - Art. 35", tema: "Inclusão em pauta", estabelece: "Julgamento em sessão presencial ou eletrônica, a critério do relator ou revisor.", atencao: "Sempre valide a marcação da modalidade." },
+      { artigo: "Res. 62/2023 - Art. 44", tema: "Videoconferência fora da sede", estabelece: "Advogados fora de Manaus têm direito garantido de sustentar por videoconferência.", atencao: "Exige comprovação do domicílio profissional externo." },
+      { artigo: "Res. 62/2023 - Art. 48", tema: "Prazo para inscrição Geral", estabelece: "Inscrição deve ser requerida até o término do prazo de 5 dias da publicação da pauta.", atencao: "Regula o prazo geral das sustentações presenciais/síncronas." },
+      { artigo: "Res. 22/2025 - Art. 58", tema: "Julgamento eletrônico amplo", estabelece: "Processos administrativos e jurisdicionais no ambiente virtual público.", atencao: "Monitore o andamento no sistema correspondente." },
+      { artigo: "Res. 22/2025 - Art. 58-A", tema: "Pauta virtual", estabelece: "Mínimo de 5 dias úteis entre publicação e início da sessão.", atencao: "Tempo destinado à oposição, memoriais e sustentações." },
+      { artigo: "Res. 22/2025 - Art. 58-B", tema: "Disponibilização de votos", estabelece: "Relator libera ementa, relatório e voto previamente. Demais juízes votam em até 6 dias úteis.", atencao: "Consulte previamente o voto condutor e acompanhe em tempo real." },
+      { artigo: "Res. 22/2025 - Art. 59", tema: "Exclusão do julgamento virtual", estabelece: "Destaque pelas partes deve ser requerido até 48 horas antes do início da sessão eletrônica.", atencao: "O deferimento pelo relator reinicia o feito presencialmente com direito a sustentação oral." },
+      { artigo: "Res. 22/2025 - Art. 59-A", tema: "Sustentação gravada", estabelece: "Envio de mídia (áudio ou vídeo) em até 48h antes do início da sessão. Permite esclarecer matéria de fato durante a sessão.", atencao: "Verifique rigidamente as especificações técnicas da plataforma do TJAM." }
+    ],
+    situacoes: [
+      { situacao: "Advogado atua fora de Manaus (interior/outro estado)", providencia: "Requerer sustentação oral por videoconferência com fulcro no Art. 44 da Resolução 62/2023." },
+      { situacao: "Quer obstar o julgamento virtual (Destaque)", providencia: "Apresentar pedido de destaque no sistema até 48 horas antes do início da sessão virtual." },
+      { situacao: "Quer sustentar por gravação na sessão eletrônica", providencia: "Realizar o upload do arquivo de áudio ou vídeo no portal Projudi com antecedência de 48 horas." }
+    ],
+    cuidados: [
+      "Novas Regras da Resolução 22/2025: Fique atento que as regras de julgamento eletrônico foram atualizadas pela Res. 22/2025. O prazo de destaque é estrito de 48h.",
+      "Votos em Tempo Real: O TJAM publica os votos dos desembargadores de forma transparente no portal durante a sessão de 6 dias úteis.",
+      "Esclarecimento de Fato Virtual: A novel legislação permite ao advogado enviar esclarecimento de matéria de fato no ambiente virtual enquanto a sessão estiver aberta.",
+      "Videoconferência para Não Residentes: Direito fundamental de quem atua fora da capital do Amazonas, devendo ser manifestado no prazo legal."
+    ],
+    fundamentoPari: "Art. 59 da Resolução nº 22/2025-TJAM",
+    pecaPadrao: "REQUERIMENTO DE DESTAQUE DO JULGAMENTO VIRTUAL"
+  },
+  TJBA: {
+    nome: "Tribunal de Justiça da Bahia",
+    sigla: "TJBA",
+    regimentoInfo: "Decreto nº 68/2023 & Ato Conjunto nº 16/2025-TJBA",
+    alertaCritico: "Excelente divisão: No 2º Grau (PJe), sessões presenciais são regra e sustentação remota exige pedido em 24h úteis antes (Dec. 68/2023). Nas Turmas Recursais (PROJUDI), julgamentos ocorrem no Plenário Virtual e sustentação gravada ou pedido de sessão presencial deve ser feito até 48h antes (Ato 16/2025).",
+    normas: [
+      { artigo: "Dec. 68/2023 - Art. 1º (2º Grau)", tema: "Modalidade das sessões", estabelece: "Sessões presenciais em regra. Híbridas admitidas em hipóteses expressas.", atencao: "Verifique a designação oficial da pauta no PJe." },
+      { artigo: "Dec. 68/2023 - Art. 4º (2º Grau)", tema: "Sustentação remota", estabelece: "Restrita ao art. 937, §4º, do CPC. Deve ser peticionado no PJe até 24 horas úteis antes da sessão.", atencao: "Deve obrigatoriamente conter telefone, e-mail, processo e ordem de pauta." },
+      { artigo: "Dec. 68/2023 - Art. 5º (2º Grau)", tema: "Link de acesso", estabelece: "O Tribunal enviará o link para o e-mail cadastrado do advogado habilitado.", atencao: "Verifique a caixa de SPAM e realize testes de áudio/vídeo." },
+      { artigo: "Dec. 68/2023 - Arts. 6-8 (2º Grau)", tema: "Instabilidade técnica", estabelece: "Haverá certidão de indisponibilidade e adiamento do julgamento se o sistema falhar.", atencao: "Comunique a Secretaria imediatamente se constatar pane sistêmica." },
+      { artigo: "Ato 16/25 - Art. 1º (Juizados)", tema: "Turmas Recursais Virtuais", estabelece: "Os julgamentos ocorrem preferencialmente no Plenário Virtual.", atencao: "Regulamento específico do PROJUDI-BA." },
+      { artigo: "Ato 16/25 - Art. 3º (Juizados)", tema: "Prazo de antecedência", estabelece: "Prazo de pauta eletrônica mínimo de 5 dias úteis.", atencao: "Período crucial para manifestação defensiva." },
+      { artigo: "Ato 16/25 - Art. 3º, §1º (Juizados)", tema: "Sustentação/Retirada", estabelece: "Advogado pode enviar sustentação gravada ou requerer sessão presencial até 48 horas antes da sessão virtual.", atencao: "Ato decisivo para evitar preclusão." },
+      { artigo: "Ato 16/25 - Art. 4º (Juizados)", tema: "Especificações do arquivo", estabelece: "Mídia em MP3 ou MP4. Duração de até 5 minutos e tamanho de até 30 MB.", atencao: "Arquivos fora destas especificações técnicas serão rejeitados." },
+      { artigo: "Ato 16/25 - Art. 5º (Juizados)", tema: "Prazos de votos", estabelece: "Relator insere voto previamente. Julgadores têm 6 dias úteis para votar.", atencao: "Monitore o andamento e eventuais divergências no PROJUDI." }
+    ],
+    situacoes: [
+      { situacao: "Sustentação no 2º Grau (TJBA - PJe) por videoconferência", providencia: "Protocolar petição nos autos do PJe em até 24 horas úteis antes da sessão, fundamentada no art. 937, §4º, do CPC." },
+      { situacao: "Sustentação nas Turmas Recursais (Juizados - PROJUDI)", providencia: "Realizar o envio do arquivo MP3/MP4 (limite 5 min / 30 MB) ou pedir sessão presencial com 48h de antecedência." },
+      { situacao: "Ocorreu indisponibilidade técnica na sessão híbrida", providencia: "O julgamento deve ser adiado. Certifique-se de que a secretaria emitiu a certidão de ocorrência." }
+    ],
+    cuidados: [
+      "Divisão de Competências: O procedimento no TJBA varia drasticamente se for 2º Grau (PJe, Decreto 68/2023) ou Turmas Recursais (PROJUDI, Ato Conjunto 16/2025).",
+      "Prazos em Horas Úteis no 2º Grau: O prazo do Decreto 68/23 é de 24 horas úteis antes da sessão. Não confunda com horas corridas.",
+      "Limite de 5 Minutos nas Turmas Recursais: Diferente dos 15 minutos clássicos, a sustentação gravada nos juizados baianos tem limite rígido de 5 minutos.",
+      "Formato da Mídia: Exclusivamente arquivos MP3 (áudio) ou MP4 (vídeo) limitados a 30 megabytes."
+    ],
+    fundamentoPari: "Art. 3º, § 1º do Ato Normativo Conjunto nº 16/2025-TJBA",
+    pecaPadrao: "REQUERIMENTO DE RETIRADA DE PAUTA VIRTUAL (TURMA RECURSAL)"
+  },
+  TJCE: {
+    nome: "Tribunal de Justiça do Ceará",
+    sigla: "TJCE",
+    regimentoInfo: "Resolução do Tribunal Pleno nº 05/2026-TJCE",
+    alertaCritico: "Regra rígida do TJCE: Oposição e Destaque devem ser feitos EXCLUSIVAMENTE pelo campo próprio do sistema da sessão virtual no PJe (Art. 2º). Não serão admitidas petições intermediárias ou incidentais nos autos, que serão sumariamente desconsideradas.",
+    normas: [
+      { artigo: "Res. 05/2026 - Art. 1º", tema: "Sessão virtual PJe", estabelece: "Implementada a ferramenta de sessão virtual para os colegiados do TJCE no âmbito do PJe.", atencao: "Apenas aplicável a processos eletrônicos no PJe." },
+      { artigo: "Res. 05/2026 - Art. 2º", tema: "Indicação de pauta", estabelece: "A inclusão na sessão virtual deve vir expressa na intimação.", atencao: "Verifique a intimação de pauta publicada no DJe." },
+      { artigo: "Res. 05/2026 - Art. 2º", tema: "Duração da sessão", estabelece: "Dura entre 4 e 6 dias úteis. Início às 9h do primeiro dia e fim às 9h do último dia.", atencao: "Atenção ao horário de início e fim para fins de controle de prazos." },
+      { artigo: "Res. 05/2026 - Art. 2º", tema: "Oposição exclusiva", estabelece: "A oposição ao julgamento eletrônico deve ocorrer exclusivamente no campo próprio do sistema no PJe.", atencao: "Proibido peticionamento intermediário tradicional; o sistema possui botão/campo específico." },
+      { artigo: "Res. 05/2026 - Art. 2º", tema: "Pedido de destaque", estabelece: "Deve ser feito em ambiente virtual do PJe em até 48 horas antes do início da sessão. Depende de deferimento.", atencao: "Petições avulsas nos autos para requerer destaque serão ignoradas." },
+      { artigo: "Res. 05/2026 - Art. 2º", tema: "Consequência do destaque", estabelece: "Retirado o feito, publica-se nova pauta física. O advogado deve fazer novo pedido de sustentação.", atencao: "O requerimento anterior de sustentação oral NÃO é aproveitado automaticamente." },
+      { artigo: "Res. 05/2026 - Art. 2º", tema: "Sustentação gravada", estabelece: "Permite anexar sustentação gravada e esclarecimentos de fato no ambiente eletrônico.", atencao: "Upload também ocorre exclusivamente no sistema de sessão virtual do PJe." },
+      { artigo: "Res. 05/2026 - Art. 2º", tema: "Prazo de envio", estabelece: "Mídia gravada deve ser enviada em até 48 horas antes do início da sessão virtual.", atencao: "O sistema bloqueia envios após este prazo." },
+      { artigo: "Res. 05/2026 - Art. 2º", tema: "Sincronismo ao vivo", estabelece: "Quem deseja sustentar oralmente ao vivo (síncrona) deve requerer destaque para sessão presencial.", atencao: "Não há sustentação ao vivo em tempo real dentro do Plenário Virtual sem destaque prévio." },
+      { artigo: "Assento Regimental 24/2025", tema: "Alteração de Competência", estabelece: "Promoveu mudanças de competência de órgãos colegiados, mas manteve inalterado o rito operacional da Res. 05/2026.", atencao: "O rito operacional continua sendo o da Resolução 05/2026." }
+    ],
+    situacoes: [
+      { situacao: "Deseja se opor ao julgamento eletrônico no TJCE", providencia: "Acessar o painel do processo no PJe e manifestar a oposição utilizando o campo eletrônico próprio da sessão virtual." },
+      { situacao: "Quer realizar sustentação síncrona (ao vivo)", providencia: "Requerer destaque no painel virtual do PJe até 48 horas antes do início da sessão. Sendo deferido, aguardar nova pauta e REFAZER o pedido de sustentação oral." },
+      { situacao: "Protocolou petição tradicional incidental nos autos pedindo destaque", providencia: "Atenção: A secretaria ou relator irá desconsiderar. Refaça imediatamente pelo campo específico no sistema eletrônico." }
+    ],
+    cuidados: [
+      "Proibição de Petição Avulsa: O TJCE é extremamente rigoroso quanto ao uso dos campos do sistema. Petições nos autos solicitando sustentação virtual ou destaque são descartadas.",
+      "Novo Pedido após Destaque: Lembre-se que se seu processo for retirado por destaque, você obrigatoriamente terá que fazer um NOVO pedido de sustentação na nova pauta.",
+      "Início e Fim às 9h: Os horários das sessões virtuais no Ceará são padronizados das 09:00h do primeiro dia às 09:00h do último dia útil pautado.",
+      "Assento Regimental 24/2025: Alterações regimentais não afetaram as diretrizes de sustentação eletrônica estabelecidas pela Resolução do Pleno 05/2026."
+    ],
+    fundamentoPari: "Art. 2º da Resolução do Tribunal Pleno nº 05/2026-TJCE",
+    pecaPadrao: "PEDIDO DE DESTAQUE EXCLUSIVO VIA SISTEMA PJE"
+  }
+};
+
+export default function App() {
+  const [tribunalAtivo, setTribunalAtivo] = useState("TJAC");
+  const [abaAtiva, setAbaAtiva] = useState("dispositivos");
+  
+  // Estados para Filtro e Busca de Artigos
+  const [buscaArtigo, setBuscaArtigo] = useState("");
+
+  // Estados para a Calculadora Interativa
+  const [dataSessao, setDataSessao] = useState("");
+  const [tipoMateria, setTipoMateria] = useState("civel");
+  const [calculoResultado, setCalculoResultado] = useState(null);
+
+  // Estados para o Gerador de Peça (Petição)
+  const [formPeca, setFormPeca] = useState({
+    numeroProcesso: "",
+    nomeCliente: "",
+    orgaoJulgador: "",
+    nomeRelator: "",
+    nomeAdvogado: "",
+    oabAdvogado: "",
+  });
+  const [copiadoSucesso, setCopiadoSucesso] = useState(false);
+
+  // Dados do tribunal selecionado
+  const dadosTribunal = useMemo(() => TRIBUNAIS_DATA[tribunalAtivo], [tribunalAtivo]);
+
+  // Função para mudar tribunal
+  const handleTribunalChange = (sigla) => {
+    setTribunalAtivo(sigla);
+    setCalculoResultado(null);
+    setBuscaArtigo("");
+  };
+
+  // Filtrar artigos
+  const normasFiltradas = useMemo(() => {
+    if (!buscaArtigo.trim()) return dadosTribunal.normas;
+    const busca = buscaArtigo.toLowerCase();
+    return dadosTribunal.normas.filter(n => 
+      n.artigo.toLowerCase().includes(busca) || 
+      n.tema.toLowerCase().includes(busca) || 
+      n.estabelece.toLowerCase().includes(busca)
+    );
+  }, [dadosTribunal, buscaArtigo]);
+
+  // Função simples para subtrair dias úteis (desconsidera fins de semana e feriados locais simplificados)
+  const calcularPrazoUteis = (dataInicioStr, diasASubtrair) => {
+    if (!dataInicioStr) return null;
+    let data = new Date(dataInicioStr + "T12:00:00");
+    let diasSubtraidos = 0;
+    let caminhoDatas = [];
+
+    // Fazemos o retrocesso dia a dia
+    while (diasSubtraidos < diasASubtrair) {
+      data.setDate(data.getDate() - 1);
+      const diaSemana = data.getDay();
+      
+      // 0 = Domingo, 6 = Sábado
+      if (diaSemana !== 0 && diaSemana !== 6) {
+        diasSubtraidos++;
+        caminhoDatas.push(new Date(data));
+      }
+    }
+    return data;
+  };
+
+  // Executa o cálculo com base nas regras do Tribunal selecionado
+  const handleCalcularPrazos = () => {
+    if (!dataSessao) {
+      alert("Por favor, selecione a data da sessão.");
+      return;
+    }
+
+    let limiteData = null;
+    let justificativa = "";
+    let instrucaoAdicional = "";
+
+    switch(tribunalAtivo) {
+      case "TJAC":
+        // Pauta exige antecedência de 5 dias úteis (cível) ou 2 dias úteis (criminal)
+        const diasJAC = tipoMateria === "civel" ? 5 : 2;
+        limiteData = calcularPrazoUteis(dataSessao, diasJAC);
+        justificativa = `Conforme o Art. 93 do RITJAC, a publicação da pauta eletrônica exige antecedência mínima de ${diasJAC} dias úteis para processos ${tipoMateria === 'civel' ? 'cíveis' : 'criminais'}.`;
+        instrucaoAdicional = "Sua oposição deve ocorrer tempestivamente antes do início do julgamento eletrônico. Recomendamos protocolo logo após a publicação da pauta.";
+        break;
+
+      case "TJAL":
+        // Inscrição no SADV de 24 horas antes do início da sessão. Pauta com antecedência mínima de 5 dias úteis.
+        limiteData = calcularPrazoUteis(dataSessao, 1); // 1 dia útil antes
+        justificativa = "A inscrição no Sistema de Agendamento de Sustentação Oral (SADV) deve ser efetuada com antecedência mínima de 24 horas da sessão de julgamento (Art. 4º do Ato Normativo nº 10/2020).";
+        instrucaoAdicional = "O sistema SADV bloqueia inscrições intempestivas automaticamente.";
+        break;
+
+      case "TJAP":
+        // Retirada de pauta deve ocorrer antes do início da sessão virtual. Pauta com antecedência de 5 dias úteis.
+        const diasJAP = tipoMateria === "criminal" ? 1 : 5; // Habeas Corpus e MS penal corre em 24h (1 dia útil), outros 5 dias úteis
+        limiteData = calcularPrazoUteis(dataSessao, diasJAP);
+        justificativa = `Conforme Resolução nº 1310/2019-TJAP, a antecedência da pauta é de ${diasJAP} dias úteis (HC/MS criminal corre em 24 horas). O pedido de retirada deve ser protocolado antes de iniciar a sessão virtual.`;
+        instrucaoAdicional = "Se o processo for cível geral, planeje sua petição no prazo padrão de 5 dias úteis.";
+        break;
+
+      case "TJAM":
+        // Destaque ou envio de mídia deve ocorrer até 48 horas antes da sessão eletrônica (2 dias corridos/úteis, calculados aqui de forma preventiva como 2 dias úteis)
+        limiteData = calcularPrazoUteis(dataSessao, 2);
+        justificativa = "Pela Resolução nº 22/2025-TJAM, o destaque formulado pelas partes ou o envio da sustentação oral gravada em áudio ou vídeo deve ser efetuado em até 48 horas antes do início da sessão virtual.";
+        instrucaoAdicional = "Dica prática: Envie preferencialmente em dias úteis para evitar falhas de processamento.";
+        break;
+
+      case "TJBA":
+        // 2º Grau: 24 horas úteis antes da sessão. Turmas Recursais: 48 horas antes.
+        const diasJBA = tipoMateria === "civel" ? 2 : 1; // 2 dias para 48h das turmas recursais, 1 dia útil para as 24h úteis do 2º Grau
+        limiteData = calcularPrazoUteis(dataSessao, diasJBA);
+        justificativa = tipoMateria === "civel" 
+          ? "Considerando as Turmas Recursais (Ato Conjunto nº 16/2025), o prazo limite para sustentação gravada ou pedido de sessão presencial é de 48 horas antes do início do julgamento."
+          : "Considerando o 2º Grau (Decreto Judiciário nº 68/2023), o prazo limite para requerimento de sustentação remota por videoconferência é de 24 horas úteis antes da sessão.";
+        instrucaoAdicional = "Verifique atentamente se o seu processo está nas Turmas Recursais ou no Tribunal de Justiça.";
+        break;
+
+      case "TJCE":
+        // Oposição/Destaque e mídia até 48 horas antes da sessão virtual (calculado preventivamente como 2 dias úteis)
+        limiteData = calcularPrazoUteis(dataSessao, 2);
+        justificativa = "Com base na Resolução do Pleno nº 05/2026-TJCE, o envio da mídia gravada e o pedido de destaque eletrônico devem ser inseridos em até 48 horas antes do início da sessão virtual.";
+        instrucaoAdicional = "Lembre-se: O pedido de destaque e a oposição devem ser feitos diretamente no painel específico do processo no PJe.";
+        break;
+
+      default:
+        limiteData = new Date(dataSessao);
+    }
+
+    if (limiteData) {
+      const formatoOpcoes = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      setCalculoResultado({
+        dataLimiteFormated: limiteData.toLocaleDateString('pt-BR', formatoOpcoes),
+        dataLimiteSimplificada: limiteData.toLocaleDateString('pt-BR'),
+        justificativa,
+        instrucaoAdicional
+      });
+    }
+  };
+
+  // Gerador de Peça Automático
+  const pecaGerada = useMemo(() => {
+    const processNo = formPeca.numeroProcesso || "[NÚMERO DO PROCESSO]";
+    const cliente = formPeca.nomeCliente || "[NOME DO CLIENTE]";
+    const orgao = formPeca.orgaoJulgador || "[CÂMARA / TURMA RECURSAL]";
+    const relator = formPeca.nomeRelator || "[NOME DO RELATOR(A)]";
+    const advogado = formPeca.nomeAdvogado || "[NOME DO ADVOGADO]";
+    const oab = formPeca.oabAdvogado || "[NÚMERO DA OAB]";
+    const tribunalSigla = tribunalAtivo;
+    const fundamento = dadosTribunal.fundamentoPari;
+    const tituloPeca = dadosTribunal.pecaPadrao;
+
+    let corpoEspecifico = "";
+
+    if (tribunalSigla === "TJAC") {
+      corpoEspecifico = `Ocorre que o processo em epígrafe foi pautado para julgamento na modalidade eletrônica. No entanto, por razões de estratégia de defesa e complexidade da matéria jurídica debatida, esta Representação processual entende fundamental a realização de sustentação oral presencial e ao vivo perante os Nobres Julgadores, viabilizando o esclarecimento imediato de questões de fato e de direito. 
+      
+      Desta forma, com fulcro no Artigo 93, §2º do Regimento Interno do TJAC, manifesta-se formal e imotivadamente OPOSIÇÃO AO JULGAMENTO ELETRÔNICO, requerendo-se a retirada do feito da pauta virtual e sua respectiva inclusão em sessão de julgamento presencial ou presencial telegráfica síncrona.`;
+    } else if (tribunalSigla === "TJAP") {
+      corpoEspecifico = `Considerando a inclusão do feito sob análise no ambiente do Plenário Virtual do Tribunal de Justiça do Amapá, vem o Requerente expor que possui pleno interesse na realização de sustentação oral presencial/síncrona para fins de esclarecimento de matéria de fato de alta relevância jurídica.
+      
+      Assim, nos estritos termos do Artigo 3º, §5º da Resolução nº 1310/2019-TJAP, solicita-se a RETIRADA DO PROCESSO DA PAUTA VIRTUAL, determinando seu envio para julgamento presencial, ocasião na qual se procederá à devida sustentação oral regulamentar.`;
+    } else if (tribunalSigla === "TJAM") {
+      corpoEspecifico = `Tendo em vista a disponibilização de pauta de julgamento virtual, o Requerente pleiteia a manifestação de DESTAQUE DO JULGAMENTO ELETRÔNICO. Tal medida se faz necessária para viabilizar a manifestação de sustentação oral presencial ou telepresencial síncrona, assegurando a ampla defesa e o contraditório.
+      
+      Pelo exposto, com fundamento no Artigo 59 da Resolução nº 22/2025-TJAM, requer-se o deferimento do presente destaque, retirando o feito do ambiente virtual e remetendo-o para julgamento em ambiente presencial/síncrono.`;
+    } else if (tribunalSigla === "TJBA") {
+      corpoEspecifico = `Considerando que o presente processo se encontra pautado, e visando assegurar a prerrogativa profissional da advocacia insculpida na lei federal, vem requerer a retirada do feito de pauta virtual ou o deferimento de participação por videoconferência/presencial.
+      
+      Dessa forma, com amparo no Artigo 3º, §1º do Ato Normativo Conjunto nº 16/2025-TJBA (para Turmas Recursais) ou no Decreto Judiciário nº 68/2023 (para 2º Grau), postula-se a devida readequação da pauta, garantindo o direito de sustentar oralmente a tese recursal.`;
+    } else if (tribunalSigla === "TJCE") {
+      corpoEspecifico = `O Requerente, por meio de seu advogado infra-assinado, manifesta formalmente PEDIDO DE DESTAQUE DO PROCESSO DA PAUTA VIRTUAL.
+      
+      Ressalta-se que a presente manifestação está em estrita consonância com o Artigo 2º da Resolução do Tribunal Pleno nº 05/2026-TJCE, objetivando a remessa dos autos para sessão presencial de julgamento, garantindo-se assim a realização de sustentação oral síncrona ao vivo por este patrono.`;
+    } else {
+      corpoEspecifico = `O Requerente, por seu advogado que a esta subscreve, vem respeitosamente perante Vossa Excelência apresentar manifestação de OPOSIÇÃO AO JULGAMENTO VIRTUAL, requerendo a inclusão do feito em pauta de julgamento presencial, assegurando-se o direito constitucional à sustentação oral síncrona.`;
+    }
+
+    return `EXCELENTÍSSIMO(A) SENHOR(A) DESEMBARGADOR(A) RELATOR(A) DA ${orgao} DO ${tribunalSigla.toUpperCase()}
+
+Processo nº: ${processNo}
+Classe: Recurso / Ação Originária
+Requerente: ${cliente}
+
+${cliente.toUpperCase()}, já devidamente qualificado nos autos do processo em epígrafe, por intermédio de seu advogado que esta subscreve, vem, respeitosamente, à presença de Vossa Excelência, expor e requerer o que segue:
+
+${corpoEspecifico}
+
+Informa, por oportuno, os dados de contato do advogado para recebimento de comunicações e links de acesso:
+E-mail: [INSERIR E-MAIL DE CONTATO]
+Telefone/WhatsApp: [INSERIR TELEFONE]
+
+Termos em que,
+Pede e espera deferimento.
+
+[Cidade], [Data de Hoje].
+
+__________________________________________
+${advogado}
+OAB/${tribunalSigla} nº ${oab}`;
+  }, [formPeca, tribunalAtivo, dadosTribunal]);
+
+  // Função para copiar texto utilizando execCommand para máxima compatibilidade em iframe
+  const handleCopiarPeca = () => {
+    const textarea = document.createElement("textarea");
+    textarea.value = pecaGerada;
+    textarea.style.position = "absolute";
+    textarea.style.left = "-9999px";
+    document.body.appendChild(textarea);
+    textarea.select();
+    try {
+      document.execCommand('copy');
+      setCopiadoSucesso(true);
+      setTimeout(() => setCopiadoSucesso(false), 3000);
+    } catch (err) {
+      console.error("Falha ao copiar texto", err);
+    }
+    document.body.removeChild(textarea);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans flex flex-col antialiased">
+      
+      {/* Header Premium do Aplicativo */}
+      <header className="bg-slate-900 text-white shadow-xl border-b-2 border-amber-500">
+        <div className="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
+          
+          {/* Logo e Títulos */}
+          <div className="flex items-center gap-4">
+            <div className="bg-amber-500 text-slate-900 p-3 rounded-lg shadow-md flex items-center justify-center">
+              {/* Ícone de Balança da Justiça em SVG */}
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" />
+              </svg>
+            </div>
+            <div>
+              <p className="text-xs font-bold text-amber-500 uppercase tracking-wider">{dadosTribunal.nome}</p>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                Guia de Sustentação Oral &amp; Julgamento Eletrônico
+              </h1>
+            </div>
+          </div>
+
+          {/* Seletor Lateral & Informação de Prerrogativa */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full md:w-auto">
+            {/* Seletor Dinâmico do Tribunal */}
+            <div className="relative">
+              <label className="block text-xs font-semibold text-amber-400 mb-1">Mudar Tribunal Selecionado:</label>
+              <select 
+                value={tribunalAtivo} 
+                onChange={(e) => handleTribunalChange(e.target.value)}
+                className="w-full sm:w-48 bg-slate-800 text-white border border-slate-700 rounded-md py-2 px-3 focus:outline-none focus:ring-2 focus:ring-amber-500 font-bold text-sm cursor-pointer"
+              >
+                <option value="TJAC">TJAC (Acre)</option>
+                <option value="TJAL">TJAL (Alagoas)</option>
+                <option value="TJAP">TJAP (Amapá)</option>
+                <option value="TJAM">TJAM (Amazonas)</option>
+                <option value="TJBA">TJBA (Bahia)</option>
+                <option value="TJCE">TJCE (Ceará)</option>
+              </select>
+            </div>
+
+            {/* Crachá Lateral */}
+            <div className="bg-slate-800 border border-slate-700 rounded-lg p-3 text-right hidden lg:block max-w-xs">
+              <p className="text-xs font-semibold text-amber-400">{dadosTribunal.regimentoInfo}</p>
+              <p className="text-[10px] text-slate-400 font-medium">Manual Prático de Prerrogativas da Advocacia</p>
+            </div>
+          </div>
+
+        </div>
+      </header>
+
+      {/* Alerta Crítico do Tribunal Selecionado */}
+      <section className="bg-amber-50 border-b border-amber-200">
+        <div className="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8">
+          <div className="flex items-start gap-3">
+            <div className="bg-amber-500 text-slate-900 rounded-full p-1 mt-0.5 flex-shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+              </svg>
+            </div>
+            <div>
+              <span className="text-xs font-bold text-amber-800 uppercase tracking-widest block mb-1">PRAZOS E NORMAS CRÍTICAS DO {tribunalAtivo}</span>
+              <p className="text-sm text-slate-800 leading-relaxed font-medium">
+                {dadosTribunal.alertaCritico}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Menu Principal de Abas */}
+      <nav className="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex space-x-2 overflow-x-auto py-3">
+            
+            <button
+              onClick={() => setAbaAtiva("dispositivos")}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold whitespace-nowrap transition-all duration-150 ${
+                abaAtiva === "dispositivos"
+                  ? "bg-slate-900 text-white shadow-md"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              Dispositivos Legais
+            </button>
+
+            <button
+              onClick={() => setAbaAtiva("resumo")}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold whitespace-nowrap transition-all duration-150 ${
+                abaAtiva === "resumo"
+                  ? "bg-slate-900 text-white shadow-md"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+              </svg>
+              Resumo Prático
+            </button>
+
+            <button
+              onClick={() => setAbaAtiva("calculadora")}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold whitespace-nowrap transition-all duration-150 ${
+                abaAtiva === "calculadora"
+                  ? "bg-slate-900 text-white shadow-md"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              Calculadora de Antecedência
+            </button>
+
+            <button
+              onClick={() => setAbaAtiva("gerador")}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold whitespace-nowrap transition-all duration-150 ${
+                abaAtiva === "gerador"
+                  ? "bg-slate-900 text-white shadow-md"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+              </svg>
+              Gerador de Peça (Oposição)
+            </button>
+
+          </div>
+        </div>
+      </nav>
+
+      {/* Conteúdo Principal do App */}
+      <main className="flex-grow max-w-7xl w-full mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        
+        {/* ABA: DISPOSITIVOS LEGAIS */}
+        {abaAtiva === "dispositivos" && (
+          <div className="space-y-6 animate-fadeIn">
+            <div className="bg-white p-6 rounded-xl shadow-md border border-slate-200">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Regramento e Artigos Principais — {dadosTribunal.sigla}</h3>
+                  <p className="text-xs text-slate-500">Consulte os dispositivos legais do {dadosTribunal.sigla} e as atenções práticas exigidas para cada situação.</p>
+                </div>
+                
+                {/* Campo de Busca Rápida de Artigo */}
+                <div className="relative w-full sm:w-72">
+                  <input
+                    type="text"
+                    placeholder="Filtrar artigo, tema ou texto..."
+                    value={buscaArtigo}
+                    onChange={(e) => setBuscaArtigo(e.target.value)}
+                    className="w-full bg-slate-50 text-sm text-slate-700 border border-slate-300 rounded-lg pl-9 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white"
+                  />
+                  <div className="absolute left-3 top-3 text-slate-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                      <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tabela de Dispositivos */}
+              <div className="overflow-x-auto border border-slate-150 rounded-xl">
+                <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+                  <thead className="bg-slate-50 text-slate-700 uppercase font-semibold text-xs tracking-wider">
+                    <tr>
+                      <th className="px-6 py-4">Artigo / Norma</th>
+                      <th className="px-6 py-4">Tema</th>
+                      <th className="px-6 py-4">O que estabelece</th>
+                      <th className="px-6 py-4">Atenção do Advogado</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 bg-white">
+                    {normasFiltradas.length > 0 ? (
+                      normasFiltradas.map((norma, index) => (
+                        <tr key={index} className="hover:bg-slate-50 transition-colors">
+                          <td className="px-6 py-4 font-bold text-slate-900 whitespace-nowrap bg-slate-50/40">
+                            {norma.artigo}
+                          </td>
+                          <td className="px-6 py-4 font-semibold text-slate-700">
+                            {norma.tema}
+                          </td>
+                          <td className="px-6 py-4 text-slate-600 leading-relaxed max-w-sm">
+                            {norma.estabelece}
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded-lg p-3 font-medium flex items-start gap-2 max-w-xs">
+                              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                              </svg>
+                              <span>{norma.atencao}</span>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan="4" className="px-6 py-12 text-center text-slate-500 font-medium">
+                          Nenhum dispositivo encontrado para os termos pesquisados.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Quadro Informativo de Situações do Tribunal */}
+            <div className="bg-white p-6 rounded-xl shadow-md border border-slate-200">
+              <h3 className="text-lg font-bold text-slate-900 mb-4">Ações Recomendadas por Cenário — {dadosTribunal.sigla}</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {dadosTribunal.situacoes.map((item, idx) => (
+                  <div key={idx} className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col justify-between">
+                    <div>
+                      <span className="text-xs font-bold text-slate-400 uppercase tracking-widest block mb-1">Situação</span>
+                      <p className="text-sm font-bold text-slate-800 mb-3">{item.situacao}</p>
+                    </div>
+                    <div className="bg-white p-3 rounded-lg border border-slate-150">
+                      <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider block mb-1">Providência Prática</span>
+                      <p className="text-xs text-slate-600 font-medium leading-relaxed">{item.providencia}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ABA: RESUMO PRÁTICO / CUIDADOS */}
+        {abaAtiva === "resumo" && (
+          <div className="space-y-6 animate-fadeIn">
+            <div className="bg-white p-6 rounded-xl shadow-md border border-slate-200">
+              <h3 className="text-lg font-bold text-slate-900 mb-2">Cuidados Críticos e Checklist de Segurança</h3>
+              <p className="text-xs text-slate-500 mb-6">Lista de controle detalhada com as particularidades processuais que todo advogado deve auditar para evitar o julgamento eletrônico indesejado ou realizar sustentação gravada com sucesso.</p>
+
+              {/* Grid de Cuidados */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {dadosTribunal.cuidados.map((cuidado, index) => (
+                  <div key={index} className="bg-slate-50 hover:bg-amber-50/45 transition-colors duration-200 p-5 rounded-xl border border-slate-200 flex gap-4">
+                    <div className="bg-slate-800 text-amber-500 font-bold text-sm w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0">
+                      0{index + 1}
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-800 mb-1">Ponto de Atenção {index + 1}</h4>
+                      <p className="text-xs text-slate-600 leading-relaxed font-medium">{cuidado}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Checklist Interativo do Advogado */}
+            <div className="bg-white p-6 rounded-xl shadow-md border border-slate-200">
+              <h3 className="text-lg font-bold text-slate-900 mb-2">Checklist Interativo de Preparação de Sessão</h3>
+              <p className="text-xs text-slate-500 mb-6">Marque as etapas executadas para garantir conformidade processual.</p>
+
+              <div className="space-y-3">
+                {[
+                  `Consultar a publicação de pauta no Diário Oficial e identificar a modalidade de julgamento indicada para o processo.`,
+                  `Verificar as regras do tribunal selecionado (${dadosTribunal.sigla}) sobre oposição: se pelo sistema no PJe (${dadosTribunal.sigla === 'TJCE' ? 'Obrigatório pelo sistema' : 'Livre petição'}) ou se há exigência de justificativa.`,
+                  `Utilizar a Calculadora de Antecedência do Guia para fixar o dia final limite para a petição ou upload de sustentação gravada.`,
+                  `Gerar e salvar a petição personalizada de Oposição ou Retirada de Pauta no Guia de Sustentação do ${dadosTribunal.sigla}.`,
+                  `Protocolar a manifestação ou realizar o agendamento respectivo na plataforma requerida (${dadosTribunal.sigla === 'TJAL' ? 'SADV' : 'PJe/Projudi'}).`,
+                  `Acompanhar os votos liberados no ambiente virtual (se o tribunal possuir divulgação em tempo real, como TJAM e TJAC).`
+                ].map((item, idx) => (
+                  <label key={idx} className="flex items-start gap-3 p-3 bg-slate-50 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors border border-slate-150">
+                    <input type="checkbox" className="mt-1 h-4 w-4 text-amber-600 border-slate-300 rounded focus:ring-amber-500 cursor-pointer" />
+                    <span className="text-xs text-slate-700 font-medium leading-relaxed">{item}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ABA: CALCULADORA DE ANTECEDÊNCIA */}
+        {abaAtiva === "calculadora" && (
+          <div className="space-y-6 animate-fadeIn">
+            <div className="bg-white p-6 rounded-xl shadow-md border border-slate-200">
+              <h3 className="text-lg font-bold text-slate-900 mb-2">Calculadora de Prazo Limite — Regras do {dadosTribunal.sigla}</h3>
+              <p className="text-xs text-slate-500 mb-6">Estime com precisão matemática a data máxima para envio de petições de oposição, pedidos de destaque ou uploads de sustentação oral com base nas normas específicas do {dadosTribunal.nome}.</p>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+                {/* Inputs de Cálculo */}
+                <div className="space-y-4 bg-slate-50 p-5 rounded-xl border border-slate-200">
+                  
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-2">Data de Início da Sessão de Julgamento:</label>
+                    <input
+                      type="date"
+                      value={dataSessao}
+                      onChange={(e) => {
+                        setDataSessao(e.target.value);
+                        setCalculoResultado(null);
+                      }}
+                      className="w-full bg-white text-slate-700 border border-slate-300 rounded-lg py-2.5 px-3 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
+                    />
+                    <span className="text-[10px] text-slate-500 mt-1 block">Atenção: Insira a data exata pautada de início da sessão virtual ou física.</span>
+                  </div>
+
+                  {/* Configuração de Matéria se for TJAC, TJAP ou TJBA */}
+                  {(tribunalAtivo === "TJAC" || tribunalAtivo === "TJAP" || tribunalAtivo === "TJBA") && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase mb-2">Tipo de Processo / Competência:</label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTipoMateria("civel");
+                            setCalculoResultado(null);
+                          }}
+                          className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                            tipoMateria === "civel"
+                              ? "bg-slate-900 text-white"
+                              : "bg-white border border-slate-300 text-slate-600 hover:bg-slate-100"
+                          }`}
+                        >
+                          {tribunalAtivo === "TJBA" ? "Turmas Recursais" : "Cível / Geral (5 Dias Úteis)"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTipoMateria("criminal");
+                            setCalculoResultado(null);
+                          }}
+                          className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                            tipoMateria === "criminal"
+                              ? "bg-slate-900 text-white"
+                              : "bg-white border border-slate-300 text-slate-600 hover:bg-slate-100"
+                          }`}
+                        >
+                          {tribunalAtivo === "TJBA" ? "2º Grau (Videoconferência)" : tribunalAtivo === "TJAP" ? "HC e MS Criminal (24h)" : "Criminal / Especial (2 Dias Úteis)"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleCalcularPrazos}
+                    className="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-sm py-3 px-4 rounded-lg shadow-md transition-all flex items-center justify-center gap-2 mt-4"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    Calcular Data Limite Recomendada
+                  </button>
+
+                </div>
+
+                {/* Exibição dos Resultados do Cálculo */}
+                <div className="flex flex-col justify-center">
+                  {calculoResultado ? (
+                    <div className="bg-slate-900 text-white p-6 rounded-xl border border-slate-800 shadow-lg space-y-4 animate-scaleUp">
+                      
+                      <div>
+                        <span className="text-[10px] font-bold text-amber-500 tracking-wider uppercase block mb-1">Data Máxima Sugerida para Protocolo</span>
+                        <p className="text-3xl font-extrabold text-amber-400">{calculoResultado.dataLimiteSimplificada}</p>
+                        <p className="text-xs text-slate-300 font-medium mt-1">{calculoResultado.dataLimiteFormated}</p>
+                      </div>
+
+                      <div className="border-t border-slate-800 pt-3">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Base Legal</span>
+                        <p className="text-xs text-slate-300 leading-relaxed font-medium">{calculoResultado.justificativa}</p>
+                      </div>
+
+                      <div className="bg-slate-800/80 p-3 rounded-lg border border-slate-700 flex items-start gap-2.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <p className="text-[11px] text-slate-300 font-medium leading-relaxed">{calculoResultado.instrucaoAdicional}</p>
+                      </div>
+
+                    </div>
+                  ) : (
+                    <div className="border-2 border-dashed border-slate-200 rounded-xl p-8 text-center text-slate-400 flex flex-col items-center justify-center h-full min-h-[220px]">
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 text-slate-300 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                      </svg>
+                      <p className="text-sm font-bold text-slate-500">Aguardando Parâmetros de Entrada</p>
+                      <p className="text-xs text-slate-400 mt-1 max-w-xs">Insira a data agendada para a sessão no formulário ao lado para simular o limite do prazo legal regulamentar.</p>
+                    </div>
+                  )}
+                </div>
+
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ABA: GERADOR DE PEÇA (PETIÇÃO) */}
+        {abaAtiva === "gerador" && (
+          <div className="space-y-6 animate-fadeIn">
+            <div className="bg-white p-6 rounded-xl shadow-md border border-slate-200">
+              <h3 className="text-lg font-bold text-slate-900 mb-2">Gerador Dinâmico de Petição Oficial — {dadosTribunal.sigla}</h3>
+              <p className="text-xs text-slate-500 mb-6">Preencha os campos abaixo para gerar automaticamente uma minuta de oposição ao julgamento virtual ou solicitação de retirada, citando fundamentação e artigos específicos da corte.</p>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                {/* Inputs do Formulário da Peça */}
+                <div className="lg:col-span-5 space-y-4 bg-slate-50 p-5 rounded-xl border border-slate-200">
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest border-b border-slate-200 pb-2 mb-2">Dados do Processo</h4>
+                  
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Número do Processo:</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: 0712345-67.2026.8.01.0001"
+                      value={formPeca.numeroProcesso}
+                      onChange={(e) => setFormPeca({...formPeca, numeroProcesso: e.target.value})}
+                      className="w-full bg-white text-slate-700 border border-slate-300 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Nome do Cliente (Requerente):</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Carlos Eduardo de Souza"
+                      value={formPeca.nomeCliente}
+                      onChange={(e) => setFormPeca({...formPeca, nomeCliente: e.target.value})}
+                      className="w-full bg-white text-slate-700 border border-slate-300 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Órgão Julgador:</label>
+                      <input
+                        type="text"
+                        placeholder="Ex: 1ª Câmara Cível"
+                        value={formPeca.orgaoJulgador}
+                        onChange={(e) => setFormPeca({...formPeca, orgaoJulgador: e.target.value})}
+                        className="w-full bg-white text-slate-700 border border-slate-300 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Relator(a):</label>
+                      <input
+                        type="text"
+                        placeholder="Ex: Des. Francisco Silva"
+                        value={formPeca.nomeRelator}
+                        onChange={(e) => setFormPeca({...formPeca, nomeRelator: e.target.value})}
+                        className="w-full bg-white text-slate-700 border border-slate-300 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest border-b border-slate-200 pb-2 mb-2 pt-2">Dados do Advogado</h4>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Nome do Advogado:</label>
+                      <input
+                        type="text"
+                        placeholder="Ex: Dra. Mariana Reis"
+                        value={formPeca.nomeAdvogado}
+                        onChange={(e) => setFormPeca({...formPeca, nomeAdvogado: e.target.value})}
+                        className="w-full bg-white text-slate-700 border border-slate-300 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Número da OAB:</label>
+                      <input
+                        type="text"
+                        placeholder="Ex: 12345"
+                        value={formPeca.oabAdvogado}
+                        onChange={(e) => setFormPeca({...formPeca, oabAdvogado: e.target.value})}
+                        className="w-full bg-white text-slate-700 border border-slate-300 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-lg flex items-start gap-2 text-slate-700 text-xs font-medium">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <div>
+                      O gerador altera dinamicamente o texto com base no seu tribunal ativo. Atualmente gerando para o <strong className="text-amber-900 font-bold">{dadosTribunal.nome} ({dadosTribunal.sigla})</strong>.
+                    </div>
+                  </div>
+
+                </div>
+
+                {/* Área de Visualização e Cópia da Peça */}
+                <div className="lg:col-span-7 flex flex-col">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">Minuta de Petição Gerada</span>
+                    
+                    <button
+                      type="button"
+                      onClick={handleCopiarPeca}
+                      className={`flex items-center gap-2 text-xs font-bold py-1.5 px-3.5 rounded-lg border transition-all ${
+                        copiadoSucesso
+                          ? "bg-green-600 border-green-600 text-white shadow-sm"
+                          : "bg-white border-slate-300 text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      {copiadoSucesso ? (
+                        <>
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                            <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                          </svg>
+                          Copiado com Sucesso!
+                        </>
+                      ) : (
+                        <>
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                          </svg>
+                          Copiar Petição
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Visualização de Texto da Petição */}
+                  <div className="flex-grow bg-white border border-slate-200 rounded-xl p-5 shadow-inner overflow-y-auto max-h-[480px] font-mono text-[11px] leading-relaxed text-slate-700 whitespace-pre-wrap select-all">
+                    {pecaGerada}
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        )}
+
+      </main>
+
+      {/* Rodapé institucional */}
+      <footer className="bg-slate-900 text-slate-400 text-xs py-8 border-t border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p className="font-medium text-center sm:text-left">
+            &copy; 2026 Guia de Prerrogativas de Sustentação Oral — Desenvolvido em conformidade com as Resoluções do CNJ &amp; Tribunais Estaduais.
+          </p>
+          <div className="flex gap-4">
+            <span className="text-amber-500 font-bold hover:underline cursor-help">Apoio Institucional à Advocacia</span>
+          </div>
+        </div>
+      </footer>
+
+    </div>
+  );
+}
